@@ -19,6 +19,8 @@ export default defineConfig({
   },
   build: {
     outDir: 'dist',
+    // 验收浏览器为 Chromium，原生支持 modulepreload，不需要注入 polyfill。
+    modulePreload: { polyfill: false },
     rollupOptions: { input: { app: 'index.html', desk: 'desk.html' } },
     sourcemap: process.env.INTERNAL_DEBUG === '1' ? 'hidden' : false,
   },

@@ -54,6 +54,21 @@ export function resetRows(key: string): EntryRow[] {
   return rows
 }
 
+// 按模块与编号局部更新一条登记，供核验动作写回结果。
+export function updateRow(
+  key: string,
+  recordId: number,
+  patch: Record<string, string | number | boolean>,
+): EntryRow | null {
+  const rows = listRows(key)
+  const index = rows.findIndex((row) => Number(row.id) === recordId)
+  if (index < 0) return null
+  const next = [...rows]
+  next[index] = { ...next[index], ...patch }
+  saveRows(key, next)
+  return next[index]
+}
+
 export function storageKey(): string {
   return STORAGE_KEY
 }

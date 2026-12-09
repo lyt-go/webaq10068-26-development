@@ -51,7 +51,16 @@
           <td>{{ row.status }}</td>
           <td class="row-actions">
             <button
-              v-for="action in meta.actions"
+              v-if="meta.verify"
+              class="link"
+              type="button"
+              :data-testid="`open-verify-${row.id}`"
+              @click="openVerify(row)"
+            >
+              打开核验
+            </button>
+            <button
+              v-for="action in meta.actions.filter((item) => !verifyActionSet.has(item))"
               :key="action"
               class="link"
               type="button"
@@ -73,7 +82,7 @@
     <div v-if="showCreate" class="modal-backdrop" data-testid="create-modal">
       <form class="modal" @submit.prevent="submitCreate">
         <h3>登记{{ meta.entity }}</h3>
-        <label v-for="field in meta.fields" :key="field" class="create-field">
+        <label v-for="field in editableFields" :key="field" class="create-field">
           <span>{{ field }}</span>
           <input v-model="createValues[field]" :data-testid="`create-${field}`" :required="meta.fields.slice(0, 3).includes(field)" />
         </label>
@@ -86,6 +95,14 @@
       </form>
     </div>
 
+    <VerifyModal
+      v-if="verifyRow"
+      :row="verifyRow"
+      :meta="meta"
+      @close="verifyRow = null"
+      @changed="onVerifyChanged"
+    />
+
     <footer class="page-foot">
       <span>共 {{ total }} 条{{ meta.name }}记录</span>
       <span v-if="errorMessage" class="error-text">{{ errorMessage }}</span>
@@ -94,7 +111,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, defineAsyncComponent, onMounted, ref } from 'vue'
 
 import {
   createEntry,
@@ -105,6 +122,9 @@ import {
 } from '@/api/local-service'
 import type { EntryRow } from '@/data/types'
 
+// 核验弹窗按需加载：表格可搜索不依赖它，不占首屏 JS 预算。
+const VerifyModal = defineAsyncComponent(() => import('./VerifyModal.vue'))
+
 const props = defineProps<{ moduleKey: string }>()
 const meta = moduleMeta(props.moduleKey)
 const rows = ref<EntryRow[]>([])
@@ -112,9 +132,21 @@ const total = ref(0)
 const errorMessage = ref('')
 const filters = ref<Record<string, string>>({})
 const filterFields = meta.fields.slice(0, 3)
+// 核验结果、核验时刻、发布状态由核验动作盖章，不接受手工登记。
+const STAMP_FIELDS = new Set(['核验结果', '核验时刻', '发布状态'])
+const editableFields = meta.fields.filter((field) => !STAMP_FIELDS.has(field))
 const showCreate = ref(false)
 const creating = ref(false)
 const createValues = ref<Record<string, string>>({})
+const verifyRow = ref<EntryRow | null>(null)
+// 核验类动作统一从核验弹窗发起，保证每次确认都先打开实际资源比对登记摘要。
+const verifyActionSet = new Set(
+  meta.verify
+    ? meta.key === 'script'
+      ? ['确认标签', '领取发布物']
+      : ['验证哈希', '补办确认']
+    : [],
+)
 const stats = computed(() => [
   { label: meta.metrics[0], value: total.value },
   { label: meta.metrics[1], value: rows.value.filter((row) => row.status === meta.statuses[1]).length },
@@ -174,6 +206,17 @@ async function runAction(action: string, row: EntryRow) {
   } catch (error) {
     errorMessage.value = error instanceof Error ? error.message : '操作失败'
   }
+}
+
+function openVerify(row: EntryRow) {
+  verifyRow.value = row
+  errorMessage.value = ''
+}
+
+async function onVerifyChanged() {
+  await reload()
+  const latest = rows.value.find((row) => Number(row.id) === Number(verifyRow.value?.id))
+  if (latest) verifyRow.value = latest
 }
 
 let requestNumber = 0

@@ -8,6 +8,13 @@ export type EntryRow = {
   [field: string]: string | number | boolean
 }
 
+// 需要打开实际资源做哈希核验的模块配置。
+export type VerifyConfig = {
+  path_field: string
+  hash_field: string
+  rule_modes: boolean
+}
+
 export type ModuleMeta = {
   key: string
   name: string
@@ -19,6 +26,7 @@ export type ModuleMeta = {
   actionTargets: Record<string, string>
   hold?: { action: string; source: string; match_field: string; source_status: string; message: string } | null
   metrics: string[]
+  verify?: VerifyConfig
 }
 
 export type PageResult = {
